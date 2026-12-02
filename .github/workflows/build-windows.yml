@@ -1,0 +1,54 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: python -m py_compile app.py
+
+      - name: Build Windows x64 EXE
+        run: >
+          pyinstaller --noconfirm --clean --windowed --onefile
+          --name DBF_to_Excel
+          --collect-all dbfread
+          app.py
+
+      - name: Prepare release package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/DBF_to_Excel.exe package/
+          Copy-Item README.txt package/
+          Compress-Archive -Path package/* -DestinationPath DBF_to_Excel_V6_Windows_x64.zip -Force
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: DBF_to_Excel_V6_Windows_x64
+          path: |
+            dist/DBF_to_Excel.exe
+            DBF_to_Excel_V6_Windows_x64.zip
+          if-no-files-found: error
+          retention-days: 30
